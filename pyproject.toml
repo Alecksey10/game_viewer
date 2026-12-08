@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dota-gamedata"
+version = "0.1.0"
+description = "Сбор данных игры: ядро модулей, сервер на FastAPI/Redis, клиент с захватом экрана."
+requires-python = ">=3.10"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.27",
+  "redis>=5.0",
+  "mss>=9.0",
+  "pydantic>=2.5",
+  "websockets>=12.0",
+  "ddddocr>=1.4",
+  "pillow>=10.0",
+  "numpy>=1.26",
+]
+
+[project.scripts]
+dota-server = "server.demo:start"
+dota-client = "client.__main__:start"
+dota-demo = "client.__main__:start_demo"
+dota-static = "client.__main__:start_static"
+dota-probe = "client.__main__:probe"
+dota-api = "infra.api_main:main"
+dota-engine = "infra.engine_main:start"
+dota-capture = "client.__main__:capture_once"
+dota-clock-probe = "client.clock_probe:main"
+dota-modules = "client.cli.modules:entry"
+
+[tool.setuptools]
+py-modules = ["services"]
+
+[tool.setuptools.packages.find]
+include = ["core*", "infra*", "client*", "server*", "modules*"]
+
+[tool.setuptools.package-data]
+"modules.extensions.hero_guess" = ["data/*.json", "README.md"]
+
+[project.optional-dependencies]
+qt = ["pyside6>=6.6"]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,6 @@
+client
+core
+infra
+modules
+server
+services

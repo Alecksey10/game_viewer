@@ -1,0 +1,10 @@
+[console_scripts]
+dota-api = infra.api_main:main
+dota-capture = client.__main__:capture_once
+dota-client = client.__main__:start
+dota-clock-probe = client.clock_probe:main
+dota-demo = client.__main__:start_demo
+dota-engine = infra.engine_main:start
+dota-probe = client.__main__:probe
+dota-server = server.demo:start
+dota-static = client.__main__:start_static

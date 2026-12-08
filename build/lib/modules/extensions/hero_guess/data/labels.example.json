@@ -1,0 +1,50 @@
+{
+  "_comment": "Слоты 1-10 слева направо, как в верхней панели: снимки static/ проверены глазами. Добавьте свои снимки тем же форматом.",
+  "images": [
+    {
+      "path": "static/photo_2026-12-05_13-07-36.jpg",
+      "slots": [
+        "Mirana",
+        "Techies",
+        "Clockwerk",
+        "Bristleback",
+        "Centaur Warrunner",
+        "Chaos Knight",
+        "Dawnbreaker",
+        "Doom",
+        "Dragon Knight",
+        "Earth Spirit"
+      ]
+    },
+    {
+      "path": "static/photo_2026-12-05_13-07-40.jpg",
+      "slots": [
+        "Mirana",
+        "Techies",
+        "Clockwerk",
+        "Bristleback",
+        "Centaur Warrunner",
+        "Chaos Knight",
+        "Dawnbreaker",
+        "Doom",
+        "Dragon Knight",
+        "Earth Spirit"
+      ]
+    },
+    {
+      "path": "static/photo_2026-12-05_13-07-43.jpg",
+      "slots": [
+        "Mirana",
+        "Techies",
+        "Clockwerk",
+        "Bristleback",
+        "Centaur Warrunner",
+        "Chaos Knight",
+        "Dawnbreaker",
+        "Doom",
+        "Dragon Knight",
+        "Earth Spirit"
+      ]
+    }
+  ]
+}

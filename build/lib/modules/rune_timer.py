@@ -1,0 +1,47 @@
+"""`rune_timer` — скоро руна: до следующей меньше `NOTICE_SECONDS`.
+
+Выход `{open, seconds_left, next_minute}`; период и порог — `requirements/modules.md` § 7.
+"""
+from __future__ import annotations
+
+from core import Contract, EventKind, define, shapes
+
+RUNES_EVERY = 120.0
+NOTICE_SECONDS = 20.0
+
+
+async def run(inbox, ctx) -> None:
+    async for event in inbox:
+        if event.kind is EventKind.EXPIRE:
+            continue
+        time_value = ctx.get("time")
+        if time_value is None:
+            continue
+        now = float(time_value.value["now"])
+        next_at = (int(now // RUNES_EVERY) + 1) * RUNES_EVERY
+        seconds_left = max(0.0, next_at - now)
+        ctx.publish(
+            {
+                "open": seconds_left <= NOTICE_SECONDS,
+                "seconds_left": round(seconds_left, 1),
+                "next_minute": int(next_at // 60),
+            }
+        )
+
+
+module = define(
+    Contract(
+        id="rune_timer",
+        kind="computed",
+        version=1,
+        needs=("time 1..1",),
+        output=shapes.object_(
+            open=shapes.boolean(),
+            seconds_left=shapes.number(),
+            next_minute=shapes.integer(),
+        ),
+        ttl=2.0,
+        latency="fast",
+    ),
+    run,
+)
