@@ -42,6 +42,15 @@ module = define(
     parse=parse,
 )
 
+# Отображение: схема карточки модуля живёт в самом модуле (не в GUI).
+CARD_SCHEMA = {
+    "module_id": "screen",
+    "title": "Снимок экрана",
+    "fields": [
+        {"key": "width", "label": "Размер", "format": "size_hw"},
+    ],
+}
+
 
 class Handler:
     id = "screen"

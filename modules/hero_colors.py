@@ -8,6 +8,9 @@
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 from core import Contract, EventKind, define, shapes
 
 
@@ -79,3 +82,24 @@ module = define(
     ),
     run,
 )
+
+# Отображение: схема карточки модуля живёт в самом модуле (не в GUI).
+def _heroes_count(value: Any) -> str:
+    return str(len(value)) if isinstance(value, Mapping) else "0"
+
+
+def _heroes_map(value: Any) -> str:
+    if isinstance(value, Mapping):
+        return ", ".join(f"{hero}={color}" for hero, color in value.items())
+    return ""
+
+
+CARD_SCHEMA = {
+    "module_id": "hero_colors",
+    "title": "Цвета героев (снимок)",
+    "fields": [
+        {"key": "colors", "label": "Героев", "format": "count"},
+        {"key": "colors", "label": "Карта", "format": "map"},
+    ],
+    "formatters": {"count": _heroes_count, "map": _heroes_map},
+}

@@ -45,3 +45,14 @@ module = define(
     ),
     run,
 )
+
+# Отображение: схема карточки модуля живёт в самом модуле (не в GUI).
+CARD_SCHEMA = {
+    "module_id": "rune_timer",
+    "title": "Руна",
+    "fields": [
+        {"key": "open", "label": "Скоро", "format": "yes_no"},
+        {"key": "seconds_left", "label": "Секунд"},
+        {"key": "next_minute", "label": "Минута"},
+    ],
+}

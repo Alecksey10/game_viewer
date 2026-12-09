@@ -37,3 +37,14 @@ module = define(
     ),
     run,
 )
+
+# Отображение: схема карточки модуля живёт в самом модуле (не в GUI).
+CARD_SCHEMA = {
+    "module_id": "gank",
+    "title": "Ганк",
+    "fields": [
+        {"key": "open", "label": "Возможен", "format": "yes_no"},
+        {"key": "heroes", "label": "Герои", "format": "join_str"},
+        {"key": "minute", "label": "Минута"},
+    ],
+}

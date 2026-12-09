@@ -1,7 +1,16 @@
-"""Карточки значений: один вид для любого модуля, включая расширения.
+"""Гибкая система отображения карточек модулей без хардкода.
 
-Новый модуль не требует правки GUI: знакомые id получают дружелюбные поля,
-незнакомые — общую карточку из пары «ключ → значение».
+Карточка — это данные из модуля плюс схема, которую модуль сам объявляет
+(`CARD_SCHEMA` в своём файле). GUI не знает имена модулей и их полей:
+знакомый id берёт схему из реестра, неизвестный — общую карточку
+из пар «ключ → значение».
+
+Слои:
+- `FieldFormatter` — общие примитивы форматирования (да/нет, округление, размер);
+- `ModuleCardSchema` — схема одного модуля (заголовок, поля, свои форматтеры);
+- `CardRegistry` — реестр схем, заполняемый автоматически из `modules`;
+- `CardBuilder` — сборка карточек по данным и схемам.
+
 Формат и уровни: `requirements/client_ui.md` § 3.
 """
 from __future__ import annotations
@@ -10,141 +19,180 @@ import json
 from collections.abc import Mapping
 from typing import Any, Callable
 
-Formatter = Callable[[Any], tuple[str, list[dict[str, str]]]]
+
+class FieldFormatter:
+    """Общие примитивы GUI для форматирования значений."""
+
+    @staticmethod
+    def yes_no(value: Any) -> str:
+        return "да" if value else "нет"
+
+    @staticmethod
+    def join_str(value: Any) -> str:
+        if isinstance(value, (list, tuple)):
+            return ", ".join(str(x) for x in value)
+        return str(value)
+
+    @staticmethod
+    def round_float(value: Any) -> str:
+        if isinstance(value, (int, float)):
+            return str(round(float(value), 1))
+        return str(value)
+
+    @staticmethod
+    def size_hw(value: Any) -> str:
+        if isinstance(value, Mapping) and "width" in value and "height" in value:
+            return f"{value['width']}×{value['height']}"
+        return str(value)
+
+    @classmethod
+    def get(cls, name: str | Callable[[Any], Any] | None) -> Callable[[Any], Any]:
+        if callable(name):
+            return name
+        if name and hasattr(cls, name):
+            return getattr(cls, name)
+        return str
 
 
-def _fields(pairs) -> list[dict[str, str]]:
-    return [
-        {"label": str(label), "value": str(value)}
-        for label, value in pairs
-        if value is not None and value != ""
-    ]
+# Тип схемы: dict из модуля (`CARD_SCHEMA`) — ровно то, что объявляет модуль.
+Schema = dict[str, Any]
 
 
-def _mapping(value: Any) -> Mapping[str, Any]:
-    return value if isinstance(value, Mapping) else {}
+class ModuleCardSchema:
+    """Схема карточки одного модуля: заголовок, поля, локальные форматтеры."""
+
+    def __init__(
+        self,
+        module_id: str,
+        title: str,
+        fields: list[dict[str, Any]],
+        formatters: Mapping[str, Callable[[Any], Any]] | None = None,
+    ) -> None:
+        self.module_id = module_id
+        self.title = title
+        self.fields = fields
+        self.formatters = dict(formatters or {})
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "ModuleCardSchema":
+        return cls(
+            module_id=data["module_id"],
+            title=data["title"],
+            fields=list(data.get("fields") or []),
+            formatters=data.get("formatters"),
+        )
+
+    def render(self, data: Mapping[str, Any]) -> dict:
+        rendered_fields = []
+        for f_def in self.fields:
+            key = f_def["key"]
+            label = f_def.get("label", key)
+            formatter_name = f_def.get("format")
+
+            raw_val = data.get(key)
+            if raw_val is None or raw_val == "":
+                continue
+
+            formatter = self.formatters.get(formatter_name) if formatter_name else None
+            if formatter is None:
+                formatter = FieldFormatter.get(formatter_name)
+            value_str = formatter(raw_val)
+            if value_str is None or value_str == "":
+                continue
+            rendered_fields.append({"label": str(label), "value": str(value_str)})
+
+        return {"id": self.module_id, "title": self.title, "fields": rendered_fields}
 
 
-def _yes(value: Any) -> str:
-    return "да" if value else "нет"
+class CardRegistry:
+    """Реестр схем карточек модулей: динамическая регистрация и автодiscovery."""
+
+    def __init__(self) -> None:
+        self._schemas: dict[str, ModuleCardSchema] = {}
+        self._discovered = False
+
+    def register(self, schema: ModuleCardSchema | Mapping[str, Any]) -> None:
+        if isinstance(schema, Mapping):
+            schema = ModuleCardSchema.from_dict(schema)
+        self._schemas[schema.module_id] = schema
+
+    def get(self, module_id: str) -> ModuleCardSchema | None:
+        self.discover()
+        return self._schemas.get(module_id)
+
+    def discover(self) -> None:
+        """Заполнить реестр схемами из модулей (`CARD_SCHEMA`).
+
+        Импорт ленивый: GUI не грузит модули до первого построения карточки,
+        а расширения и ядро подключаются так же, как в рантайме.
+        """
+        if self._discovered:
+            return
+        self._discovered = True
+        try:
+            import modules as package
+        except Exception:
+            return
+
+        files = list(getattr(package, "MODULES", ()))
+        try:
+            import modules.extensions as extensions_pkg
+
+            files.extend(getattr(extensions_pkg, "FILES", ()))
+        except Exception:
+            pass
+
+        for file in files:
+            try:
+                schema = getattr(file, "CARD_SCHEMA", None)
+            except Exception:
+                continue
+            if schema is not None:
+                self.register(schema)
 
 
-def _clock(value: Any) -> tuple[str, list[dict[str, str]]]:
-    data = _mapping(value)
-    return "Время игры", _fields([("Часы", data.get("clock")), ("Минут", data.get("minutes"))])
+class CardBuilder:
+    """Сборка карточек для GUI на основе данных и схем."""
+
+    def __init__(self, registry: CardRegistry | None = None) -> None:
+        self.registry = registry or CardRegistry()
+
+    def build_card(self, module_id: str, value: Any) -> dict:
+        data = value if isinstance(value, Mapping) else {"value": value}
+        schema = self.registry.get(module_id)
+
+        if schema is not None:
+            return schema.render(data)
+
+        return self._build_generic(module_id, data)
+
+    def build_all(self, values: Mapping[str, Any]) -> list[dict]:
+        return [self.build_card(m_id, val) for m_id, val in values.items()]
+
+    @staticmethod
+    def _build_generic(module_id: str, data: Mapping[str, Any]) -> dict:
+        fields = []
+        for key, item in data.items():
+            if item is None:
+                continue
+            if isinstance(item, bool):
+                val_str = FieldFormatter.yes_no(item)
+            elif isinstance(item, (str, int, float)):
+                val_str = str(item)
+            else:
+                val_str = json.dumps(item, ensure_ascii=False, default=str)[:120]
+            fields.append({"label": str(key), "value": val_str})
+        return {"id": module_id, "title": module_id, "fields": fields}
 
 
-def _time(value: Any) -> tuple[str, list[dict[str, str]]]:
-    data = _mapping(value)
-    now = data.get("now")
-    seconds = round(float(now), 1) if isinstance(now, (int, float)) else now
-    return "Сессия", _fields([("Секунд", seconds)])
-
-
-def _screen(value: Any) -> tuple[str, list[dict[str, str]]]:
-    data = _mapping(value)
-    size = f"{data['width']}×{data['height']}" if "width" in data else None
-    return "Снимок экрана", _fields([("Размер", size)])
-
-
-def _player_colors(value: Any) -> tuple[str, list[dict[str, str]]]:
-    colors = _mapping(value).get("colors") or []
-    names = ", ".join(str(item.get("color")) for item in colors if isinstance(item, Mapping))
-    return "Цвета героев", _fields([("Слотов", len(colors)), ("Цвета", names)])
-
-
-def _hero_colors(value: Any) -> tuple[str, list[dict[str, str]]]:
-    colors = _mapping(value).get("colors") or {}
-    pairs = colors.items() if isinstance(colors, Mapping) else []
-    return "Цвета героев (снимок)", _fields(
-        [("Героев", len(colors)), ("Карта", ", ".join(f"{hero}={color}" for hero, color in pairs))]
-    )
-
-
-def _gank(value: Any) -> tuple[str, list[dict[str, str]]]:
-    data = _mapping(value)
-    heroes = data.get("heroes") or []
-    return "Ганк", _fields(
-        [
-            ("Возможен", _yes(data.get("open"))),
-            ("Герои", ", ".join(str(hero) for hero in heroes)),
-            ("Минута", data.get("minute")),
-        ]
-    )
-
-
-def _gank_window(value: Any) -> tuple[str, list[dict[str, str]]]:
-    data = _mapping(value)
-    return "Ганк по времени", _fields(
-        [("Возможен", _yes(data.get("open"))), ("Минута", data.get("minute"))]
-    )
-
-
-def _rune(value: Any) -> tuple[str, list[dict[str, str]]]:
-    data = _mapping(value)
-    return "Руна", _fields(
-        [
-            ("Скоро", _yes(data.get("open"))),
-            ("Секунд", data.get("seconds_left")),
-            ("Минута", data.get("next_minute")),
-        ]
-    )
-
-
-def _hero_guess(value: Any) -> tuple[str, list[dict[str, str]]]:
-    data = _mapping(value)
-    sides: dict[str, list[str]] = {"radiant": [], "dire": []}
-    for item in data.get("heroes") or []:
-        if not isinstance(item, Mapping):
-            continue
-        side = str(item.get("side") or "")
-        if side in sides:
-            sides[side].append(f"{item.get('slot')}. {item.get('hero')}")
-    unknown = data.get("unknown") or []
-    return "Герои на верхней панели", _fields(
-        [
-            ("Radiant", ", ".join(sides["radiant"])),
-            ("Dire", ", ".join(sides["dire"])),
-            ("Не опознаны", ", ".join(str(slot) for slot in unknown)),
-            ("Уверенность", data.get("confidence")),
-        ]
-    )
-
-
-FORMATTERS: dict[str, Formatter] = {
-    "hero_guess": _hero_guess,
-    "clock": _clock,
-    "time": _time,
-    "screen": _screen,
-    "player_colors": _player_colors,
-    "hero_colors": _hero_colors,
-    "gank": _gank,
-    "gank_window": _gank_window,
-    "rune_timer": _rune,
-}
-
-
-def _generic(module_id: str, value: Any) -> tuple[str, list[dict[str, str]]]:
-    if not isinstance(value, Mapping):
-        return module_id, _fields([("Значение", _yes(value) if isinstance(value, bool) else value)])
-    pairs = []
-    for key, item in value.items():
-        if item is None:
-            continue
-        if isinstance(item, bool):
-            pairs.append((key, _yes(item)))
-        elif isinstance(item, (str, int, float)):
-            pairs.append((key, item))
-        else:
-            pairs.append((key, json.dumps(item, ensure_ascii=False, default=str)[:120]))
-    return module_id, _fields(pairs)
+# Глобальные инстансы для обратной совместимости
+_default_registry = CardRegistry()
+_default_builder = CardBuilder(_default_registry)
 
 
 def card(module_id: str, value: Any) -> dict:
-    formatter = FORMATTERS.get(module_id)
-    title, fields = formatter(value) if formatter is not None else _generic(module_id, value)
-    return {"id": module_id, "title": title, "fields": fields}
+    return _default_builder.build_card(module_id, value)
 
 
 def build_cards(values: Mapping[str, Any]) -> list[dict]:
-    return [card(module_id, value) for module_id, value in values.items()]
+    return _default_builder.build_all(values)

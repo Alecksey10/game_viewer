@@ -6,6 +6,9 @@
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 from core import Contract, EventKind, define, shapes
 
 from .service import HeroGuessService
@@ -85,3 +88,30 @@ module = define(
     ),
     run,
 )
+
+# Отображение: схема карточки модуля живёт в самом модуле (не в GUI).
+def _side(value: Any, side: str) -> str:
+    if isinstance(value, (list, tuple)):
+        items = [
+            f"{item.get('slot')}. {item.get('hero')}"
+            for item in value
+            if isinstance(item, Mapping) and item.get("side") == side
+        ]
+        return ", ".join(items)
+    return ""
+
+
+CARD_SCHEMA = {
+    "module_id": "hero_guess",
+    "title": "Герои на верхней панели",
+    "fields": [
+        {"key": "heroes", "label": "Radiant", "format": "radiant"},
+        {"key": "heroes", "label": "Dire", "format": "dire"},
+        {"key": "unknown", "label": "Не опознаны", "format": "join_str"},
+        {"key": "confidence", "label": "Уверенность"},
+    ],
+    "formatters": {
+        "radiant": lambda value: _side(value, "radiant"),
+        "dire": lambda value: _side(value, "dire"),
+    },
+}

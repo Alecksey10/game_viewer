@@ -21,3 +21,12 @@ module = define(
 )
 
 ticker = Ticker("time", 1.0)
+
+# Отображение: схема карточки модуля живёт в самом модуле (не в GUI).
+CARD_SCHEMA = {
+    "module_id": "time",
+    "title": "Сессия",
+    "fields": [
+        {"key": "now", "label": "Секунд", "format": "round_float"},
+    ],
+}

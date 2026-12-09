@@ -5,6 +5,9 @@
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
+
 from core import Contract, EventKind, define, shapes
 
 # Верхняя панель HUD: полоски цветов игроков у самой кромки кадра.
@@ -60,3 +63,24 @@ module = define(
     ),
     run,
 )
+
+# Отображение: схема карточки модуля живёт в самом модуле (не в GUI).
+def _colors_count(value: Any) -> str:
+    return str(len(value)) if isinstance(value, (list, tuple)) else str(value)
+
+
+def _colors_names(value: Any) -> str:
+    if isinstance(value, (list, tuple)):
+        return ", ".join(str(item.get("color")) for item in value if isinstance(item, Mapping))
+    return ""
+
+
+CARD_SCHEMA = {
+    "module_id": "player_colors",
+    "title": "Цвета героев",
+    "fields": [
+        {"key": "colors", "label": "Слотов", "format": "count"},
+        {"key": "colors", "label": "Цвета", "format": "names"},
+    ],
+    "formatters": {"count": _colors_count, "names": _colors_names},
+}
