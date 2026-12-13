@@ -13,7 +13,7 @@ from client import config
 from client.gui import modules_page
 from client.logic.actions import ClientActions
 from client.logic.state import ClientState
-from services import BAR_PALETTE
+from modules.player_colors.service import BAR_PALETTE
 
 from .cards import build_cards
 

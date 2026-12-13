@@ -211,7 +211,7 @@ def probe() -> None:
 def capture_once() -> None:
     """Полный снимок экрана и OCR часов HUD: `dota-capture` (без GUI)."""
     from client.capture.mss_capture import MssCapture
-    from services import OcrService
+    from modules.clock.service import OcrService
 
     capture = MssCapture()
     width, height = capture.size()

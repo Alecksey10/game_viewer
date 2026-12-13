@@ -4,7 +4,17 @@
 """
 from __future__ import annotations
 
-from core import Contract, EventKind, define, shapes
+from collections.abc import Mapping
+from typing import Any
+
+from core import Contract, EventKind, Notice, define, shapes
+
+
+def notice(value: Any) -> Notice | None:
+    """Значение `rune_timer` → уведомление: только при `open`."""
+    if not isinstance(value, Mapping) or not value.get("open"):
+        return None
+    return Notice("info", "rune_timer", f"скоро руна: через {int(value['seconds_left'])} с")
 
 RUNES_EVERY = 120.0
 NOTICE_SECONDS = 20.0
@@ -14,7 +24,7 @@ async def run(inbox, ctx) -> None:
     async for event in inbox:
         if event.kind is EventKind.EXPIRE:
             continue
-        time_value = ctx.get("time")
+        time_value = ctx.get("game_time")
         if time_value is None:
             continue
         now = float(time_value.value["now"])
@@ -33,8 +43,8 @@ module = define(
     Contract(
         id="rune_timer",
         kind="computed",
-        version=1,
-        needs=("time 1..1",),
+        version=2,
+        needs=("game_time 1..1",),
         output=shapes.object_(
             open=shapes.boolean(),
             seconds_left=shapes.number(),
@@ -45,6 +55,9 @@ module = define(
     ),
     run,
 )
+
+# Правило уведомления: формат — `requirements/client_ui.md` § 1–2.
+notices = {"rune_timer": notice}
 
 # Отображение: схема карточки модуля живёт в самом модуле (не в GUI).
 CARD_SCHEMA = {

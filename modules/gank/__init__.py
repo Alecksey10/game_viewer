@@ -5,7 +5,18 @@
 """
 from __future__ import annotations
 
-from core import Contract, EventKind, define, shapes
+from collections.abc import Mapping
+from typing import Any
+
+from core import Contract, EventKind, Notice, define, shapes
+
+
+def notice(value: Any) -> Notice | None:
+    """Значение `gank` → уведомление: только когда кто-то пропал."""
+    if not isinstance(value, Mapping) or not value.get("open"):
+        return None
+    heroes = ", ".join(value.get("heroes") or [])
+    return Notice("alert", "gank", f"возможен ганк: {heroes}") if heroes else None
 
 
 async def run(inbox, ctx) -> None:
@@ -13,7 +24,7 @@ async def run(inbox, ctx) -> None:
         if event.kind is EventKind.EXPIRE:
             continue
         off_lane = ctx.get("hero_off_lane")
-        time_value = ctx.get("time")
+        time_value = ctx.get("game_time")
         if off_lane is None or time_value is None:
             continue
         heroes = list(off_lane.value["heroes"])
@@ -25,8 +36,8 @@ module = define(
     Contract(
         id="gank",
         kind="computed",
-        version=1,
-        needs=("hero_off_lane 1..1", "time 1..1"),
+        version=2,
+        needs=("hero_off_lane 1..1", "game_time 1..1"),
         output=shapes.object_(
             open=shapes.boolean(),
             heroes=shapes.array_(shapes.string()),
@@ -37,6 +48,9 @@ module = define(
     ),
     run,
 )
+
+# Правило уведомления: формат — `requirements/client_ui.md` § 1–2.
+notices = {"gank": notice}
 
 # Отображение: схема карточки модуля живёт в самом модуле (не в GUI).
 CARD_SCHEMA = {

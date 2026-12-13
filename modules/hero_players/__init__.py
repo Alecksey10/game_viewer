@@ -6,6 +6,10 @@ from __future__ import annotations
 
 from core import Contract, EventKind, define, shapes
 
+from .service import PlayerRecognitionService
+
+services = {"player_recognition": PlayerRecognitionService()}
+
 
 async def run(inbox, ctx) -> None:
     published = False

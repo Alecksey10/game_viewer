@@ -40,7 +40,7 @@ def aliases(names: dict[str, str]) -> dict[str, str]:
 def read_bars(image: Image.Image):
     """Полоски цвета через сервис ядра: те же слоты, что у модуля в работе."""
     try:
-        from services import BarColorService
+        from modules.player_colors.service import BarColorService
     except Exception:
         return None
     width, height = image.size

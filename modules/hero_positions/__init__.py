@@ -6,6 +6,10 @@ from __future__ import annotations
 
 from core import Contract, EventKind, Unsatisfied, define, shapes
 
+from .service import PositionRecognitionService
+
+services = {"position_recognition": PositionRecognitionService()}
+
 
 async def run(inbox, ctx) -> None:
     refreshed = -1

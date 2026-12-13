@@ -13,8 +13,9 @@ import time
 from pathlib import Path
 
 import modules
-import services
 from client.capture.base import Frame
+from modules.clock.service import OcrService
+from modules.player_colors.service import BarColorService
 from client.logic.core import encode_payload
 from server.build import build_registry, build_services
 from server.cases import CASES
@@ -128,7 +129,7 @@ def session(capture, cases=("screenshot",)):
 
 
 def test_hud_clock_from_every_static_screenshot():
-    ocr = services.OcrService()
+    ocr = OcrService()
     for name, (expected, _) in PHOTOS.items():
         from PIL import Image
 
@@ -142,7 +143,7 @@ def test_hud_clock_from_every_static_screenshot():
 def test_player_colors_from_every_static_screenshot():
     from PIL import Image
 
-    bar = services.BarColorService()
+    bar = BarColorService()
     for name, (_, expected) in PHOTOS.items():
         image = load(name)
         width, height = Image.open(io.BytesIO(image)).size
@@ -154,14 +155,14 @@ def test_hud_clock_reports_unknown_on_blank_region():
     frame = blackout(photo("photo_2026-12-05_13-07-43.jpg"), modules.clock.region_for(1280, 720))
     buffer = io.BytesIO()
     frame.save(buffer, "PNG")
-    assert services.OcrService().read_hud_clock(buffer.getvalue(), modules.clock.region_for(1280, 720)) is None
+    assert OcrService().read_hud_clock(buffer.getvalue(), modules.clock.region_for(1280, 720)) is None
 
 
 def test_player_colors_reports_nothing_on_blank_band():
     frame = blackout(photo("photo_2026-12-05_13-07-43.jpg"), modules.player_colors.region_for(1280, 720))
     buffer = io.BytesIO()
     frame.save(buffer, "PNG")
-    assert services.BarColorService().read(buffer.getvalue(), modules.player_colors.region_for(1280, 720)) == []
+    assert BarColorService().read(buffer.getvalue(), modules.player_colors.region_for(1280, 720)) == []
 
 
 def test_clock_asks_client_again_and_replaces_heap_value():
@@ -187,7 +188,7 @@ def test_clock_asks_client_again_and_replaces_heap_value():
             ), "сервер не заменил значение после повтора"
             value = runtime.value("clock")
             assert value.version > first_version
-            assert value.value["minutes"] == 36
+            assert value.value["seconds"] == 36
             assert runtime.value("screen").version == 3
             assert link.requests.count("screen") >= 3
             assert link.at[2] - link.at[1] < 0.95, "повтор пришёл не по запросу сервера, а по TTL"

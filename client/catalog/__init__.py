@@ -133,14 +133,13 @@ def _package_entries(extensions: Iterable[str] | None) -> tuple[list[Entry], lis
     entries: list[Entry] = []
     problems: list[dict] = []
     for file in package.MODULES:
-        entry = _entry(file, "package", f"modules/{getattr(file, '__name__', '').rsplit('.', 1)[-1]}.py")
+        entry = _entry(file, "package", _module_path(file, "modules"))
         if entry is not None:
             entries.append(entry)
         else:
             problems.append({"code": "bad_module", "provider": "package"})
     for file in _extension_files(extensions):
-        name = getattr(file, "__name__", "")
-        entry = _entry(file, "extension", f"modules/extensions/{name.rsplit('.', 1)[-1]}")
+        entry = _entry(file, "extension", _module_path(file, "modules/extensions"))
         if entry is not None:
             entries.append(entry)
         else:
@@ -357,18 +356,42 @@ def _entry(file: Any, provider: str, path: str) -> Entry | None:
     )
 
 
+def _module_path(file: Any, base: str) -> str:
+    """Путь модуля для каталога: пакет — с косой чертой, файл — с `.py`."""
+    name = getattr(file, "__name__", "").rsplit(".", 1)[-1]
+    return f"{base}/{name}/" if hasattr(file, "__path__") else f"{base}/{name}.py"
+
+
 def _load_path(path: Path) -> tuple[list[Entry], list[dict]]:
-    """Импорт модулей из файла или каталога: файл = один модуль, каталог = *.py."""
+    """Импорт модулей из файла, каталога или пакета.
+
+    Файл — один модуль. Каталог — его `*.py` и подкаталоги-пакеты `<id>/` с
+    `__init__.py`; путь к самому пакету тоже принимается. Пакет грузится
+    целиком, поэтому работают относительные импорты и `data/` рядом с ним.
+    """
     entries: list[Entry] = []
     problems: list[dict] = []
-    files = [path] if path.is_file() else sorted(path.glob("*.py")) if path.is_dir() else []
-    if not files:
+    candidates: list[tuple[Path, Path | None]] = []
+    if path.is_file():
+        candidates = [(path, None)]
+    elif path.is_dir():
+        if (path / "__init__.py").is_file():
+            candidates = [(path / "__init__.py", path)]
+        else:
+            for child in sorted(path.iterdir()):
+                if child.is_dir() and (child / "__init__.py").is_file():
+                    candidates.append((child / "__init__.py", child))
+                elif (
+                    child.is_file()
+                    and child.suffix == ".py"
+                    and not child.name.startswith("_")
+                ):
+                    candidates.append((child, None))
+    if not candidates:
         return entries, [{"code": "path_missing", "path": str(path)}]
-    for file_path in files:
-        if file_path.name == "__init__.py" or file_path.name.startswith("_"):
-            continue
+    for file_path, package_dir in candidates:
         try:
-            file = _import(file_path)
+            file = _import(file_path, package_dir)
         except Exception as error:  # импорт = исполнение кода, ошибку показываем целиком
             problems.append({"code": "import_failed", "path": str(file_path), "error": str(error)})
             continue
@@ -380,11 +403,17 @@ def _load_path(path: Path) -> tuple[list[Entry], list[dict]]:
     return entries, problems
 
 
-def _import(file_path: Path) -> Any:
-    name = f"dota_module_{file_path.stem}_{abs(hash(str(file_path.resolve()))) & 0xFFFF:x}"
+def _import(file_path: Path, package_dir: Path | None = None) -> Any:
+    """Импорт файла или пакета: у пакета каталог становится путём поиска."""
+    stem = package_dir.name if package_dir is not None else file_path.stem
+    name = f"dota_module_{stem}_{abs(hash(str(file_path.resolve()))) & 0xFFFF:x}"
     if name in sys.modules:
         return sys.modules[name]
-    spec = importlib.util.spec_from_file_location(name, file_path)
+    spec = importlib.util.spec_from_file_location(
+        name,
+        file_path,
+        submodule_search_locations=[str(package_dir)] if package_dir is not None else None,
+    )
     if spec is None or spec.loader is None:
         raise ImportError(f"не удалось прочитать {file_path}")
     module = importlib.util.module_from_spec(spec)

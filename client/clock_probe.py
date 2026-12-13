@@ -1,7 +1,7 @@
 """Живой стенд часов HUD: снимок в окне без рамки, чтение — как у модуля `clock`.
 
 Окно показывает снимок 1:1 и двигается мышью; регион и OCR те же, что в бою
-(`modules.clock.region_for` + `services.OcrService.read_hud_clock`), поэтому в
+(`modules.clock.region_for` + `modules.clock.service.OcrService.read_hud_clock`), поэтому в
 строке состояния видно, читаются ли часы при текущем положении. Запуск:
 `.venv/bin/python -m client.clock_probe static/снимок.jpg`. Документация:
 `requirements/modules.md` § 3, `requirements/client_ui.md` § 3.
@@ -19,7 +19,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from client.capture.mss_capture import MssCapture
 from modules.clock import region_for
-from services import OcrService
+from modules.clock.service import OcrService
 
 POLL = 0.7
 BAR = 40

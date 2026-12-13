@@ -1,6 +1,6 @@
 """Тесты локальных настроек модулей клиента и сообщения `ready`.
 
-Код: `client/config.py`, `client/catalog/`, `modules/screen.py`,
+Код: `client/config.py`, `client/catalog/`, `modules/screen/`,
 `infra/api.py` (`_handle`), `client/logic/core.py`; документация —
 `requirements/modules.md` § 2 и § 12.
 """

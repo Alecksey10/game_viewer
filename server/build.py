@@ -1,7 +1,8 @@
 """Сборка реестра и сервисов: ядро плюс подключённые расширения.
 
 Порядок и проверки: `requirements/architecture/04_contracts.md` § 2,
-расширения: `requirements/architecture/03_extension.md`.
+расширения: `requirements/architecture/03_extension.md`. Сервисы собираются из
+атрибута `services` пакетов модулей (`requirements/module_system.md` § 4).
 """
 from __future__ import annotations
 
@@ -10,14 +11,6 @@ from typing import Any, Iterable
 from core import Registry
 
 import modules
-from services import (
-    BarColorService,
-    ColorRecognitionService,
-    HeroRecognitionService,
-    OcrService,
-    PlayerRecognitionService,
-    PositionRecognitionService,
-)
 
 
 def build_registry(extra: Iterable[Any] = ()) -> Registry:
@@ -28,16 +21,14 @@ def build_registry(extra: Iterable[Any] = ()) -> Registry:
 
 
 def build_services(extra: Iterable[Any] = ()) -> dict[str, Any]:
-    """Сервисы процесса и расширений: ядро о сервисах расширений не знает."""
-    services: dict[str, Any] = {
-        "ocr": OcrService(),
-        "bar_colors": BarColorService(),
-        "hero_recognition": HeroRecognitionService(),
-        "color_recognition": ColorRecognitionService(),
-        "player_recognition": PlayerRecognitionService(),
-        "position_recognition": PositionRecognitionService(),
-    }
-    for file in extra:
+    """Сервисы процесса и расширений: ядро о сервисах расширений не знает.
+
+    Каждый пакет объявляет свои сервисы атрибутом `services`. Готовый экземпляр
+    берётся как есть; фабрика `(services) -> instance` вызывается с уже
+    собранными сервисами.
+    """
+    services: dict[str, Any] = {}
+    for file in (*modules.MODULES, *extra):
         for name, factory in getattr(file, "services", {}).items():
             services[name] = factory(services) if callable(factory) else factory
     return services

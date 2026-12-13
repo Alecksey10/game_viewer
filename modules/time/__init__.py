@@ -1,6 +1,7 @@
 """`time` — время сессии от клиента: тикер раз в секунду, TTL 2 с.
 
-Выход `{now}`; источник и отказ — `requirements/modules.md` § 8.
+Выход `{now}`; это сырой тикер сессии. Время игры с поправкой по часам HUD даёт
+`game_time`; источник и отказ — `requirements/modules.md` § 8.
 """
 from __future__ import annotations
 

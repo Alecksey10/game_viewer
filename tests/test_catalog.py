@@ -96,6 +96,28 @@ def test_external_path_loads_module_and_builds_halves(tmp_path):
     assert catalog.manifest(selected)[0]["version"] == 3
 
 
+def test_external_package_loads_with_relative_import_and_data(tmp_path):
+    package = tmp_path / "mods" / "probe_pkg"
+    (package / "data").mkdir(parents=True)
+    (package / "data" / "note.txt").write_text("42", encoding="utf-8")
+    (package / "helper.py").write_text("VALUE = 42\n", encoding="utf-8")
+    (package / "__init__.py").write_text(
+        "from pathlib import Path\n"
+        "from core import Contract, define, shapes\n"
+        "from .helper import VALUE\n"
+        "NOTE = (Path(__file__).parent / 'data' / 'note.txt').read_text()\n"
+        "module = define(Contract(id='probe_pkg', kind='client', version=VALUE,\n"
+        "                         needs=(), output=shapes.object_(v=shapes.any_())))\n",
+        encoding="utf-8",
+    )
+    found = catalog.scan_paths([tmp_path / "mods"])
+    assert found["problems"] == []
+    entry = next(item for item in found["entries"] if item.id == "probe_pkg")
+    assert entry.version == 42
+    assert entry.file.NOTE == "42"
+    assert entry.path.endswith("__init__.py")
+
+
 def test_duplicate_module_needs_pin(tmp_path):
     first = write_module(tmp_path / "one", "probe_dup", version=1)
     second = write_module(tmp_path / "two", "probe_dup", version=2)

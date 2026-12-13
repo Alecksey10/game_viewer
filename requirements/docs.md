@@ -71,24 +71,27 @@
 | `client/capture/fake.py` | подставной захват для тестов | `modules.md` § 2 |
 | `client/gui/web.py` | страница, `/state`, `/frame.png`, `/modules*` | `client_ui.md` § 3 |
 | `client/gui/modules_page.py` | данные панели «Модули» | `modules.md` § 12, `client_ui.md` § 3 |
-| `client/gui/cards.py` | карточка значения любого модуля | `client_ui.md` § 3 |
+| `client/gui/cards.py` | карточка значения любого модуля (`CARD_SCHEMA`) | `client_ui.md` § 3, `module_system.md` § 3, § 5 |
 | `client/gui/qt.py` | PySide6-адаптер поверх той же страницы | `client_ui.md` § 3 |
 
 ## Модули и сервисы
 
+Архитектура системы модулей и структура пакетов `modules/<id>/` — `module_system.md`.
+
 | Файл | Где описано |
 |---|---|
-| `modules/screen.py` | `modules.md` § 1, § 2 |
-| `modules/clock.py` | `modules.md` § 3 |
-| `modules/player_colors.py` | `modules.md` § 4 |
-| `modules/minimap.py`, `modules/hero_positions.py`, `modules/hero_off_lane.py` | `modules.md` § 5 |
-| `modules/heroes.py`, `modules/hero_colors.py`, `modules/hero_color_notes.py`, `modules/hero_players.py` | `modules.md` § 6 |
-| `modules/gank_window.py`, `modules/gank.py`, `modules/rune_timer.py` | `modules.md` § 7 |
-| `modules/time.py` | `modules.md` § 8 |
-| `modules/__init__.py` | `architecture/04_contracts.md` § 2, `modules.md` § 1 |
+| `modules/screen/` | `modules.md` § 1, § 2 |
+| `modules/clock/` | `modules.md` § 3 |
+| `modules/game_time/` | `modules.md` § 8 |
+| `modules/player_colors/` | `modules.md` § 4 |
+| `modules/minimap/`, `modules/hero_positions/`, `modules/hero_off_lane/` | `modules.md` § 5 |
+| `modules/heroes/`, `modules/hero_colors/`, `modules/hero_color_notes/`, `modules/hero_players/` | `modules.md` § 6 |
+| `modules/gank_window/`, `modules/gank/`, `modules/rune_timer/` | `modules.md` § 7 |
+| `modules/time/` | `modules.md` § 8 |
+| `modules/__init__.py` | `architecture/04_contracts.md` § 2, `modules.md` § 1, `module_system.md` |
 | `modules/extensions/` (`probe_*`) | `architecture/03_extension.md`, `modules.md` § 10 |
 | `modules/extensions/hero_guess/` | `modules.md` § 11, `modules/extensions/hero_guess/README.md` |
-| `services.py` | `architecture/04_contracts.md` § 4, `data_nature.md` § 1, `modules.md` § 9 |
+| `modules/<id>/service.py` (сервисы модулей: `ocr`, `bar_colors`, заглушки распознавания) | `architecture/04_contracts.md` § 4, `data_nature.md` § 1, `modules.md` § 9, `module_system.md` § 4 |
 
 ## Тесты
 

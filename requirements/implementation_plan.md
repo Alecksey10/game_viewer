@@ -4,7 +4,7 @@
 
 ## 1. Стек
 
-- Python 3.12; зависимости: `fastapi`, `uvicorn`, `redis`, `mss`, `pydantic`, `ddddocr`, `pillow`, `pyside6` (опционально), `pytest`, `pytest-asyncio`.
+- Python 3.10+ (рабочая среда 3.13); зависимости: `fastapi`, `uvicorn`, `redis`, `mss`, `pydantic`, `websockets`, `ddddocr`, `pillow`, `numpy`, `pyside6` (опционально), `pytest`.
 - Сервер: два процесса — `api` (FastAPI) и `engine` (ядро и планировщик), между ними Redis.
 - Клиент: один Python-процесс: логика, захват, GUI-адаптеры.
 - Redis: поток `events` (клиент → ядро), поток `tasks` (ядро → клиент), pub/sub `values` (уведомления между процессами).
@@ -24,20 +24,20 @@
 
 ## 3. Парный модуль
 
-Файл на модуль — один `modules/<id>.py` с шапкой контракта и обеими половинами:
+Каждый модуль — изолированный пакет `modules/<id>/` (подробно — `module_system.md`) с шапкой контракта, обеими половинами, доменными классами и данными `data/`:
 
-```
-modules/screen.py        # контракт, parse и хендлер
-modules/minimap.py       # контракт, parse и хендлер
-modules/clock.py         # контракт и run
-modules/player_colors.py # контракт и run
+```text
+modules/screen/          # __init__.py: контракт, parse, Handler, CARD_SCHEMA
+modules/minimap/         # __init__.py: контракт, parse, Handler
+modules/clock/           # __init__.py, service.py (OcrService), CARD_SCHEMA
+modules/player_colors/   # __init__.py, service.py (BarColorService), CARD_SCHEMA
 ```
 
 - Серверная часть: контракт из `architecture/04_contracts.md`; для `computed` — `run`, для `requested` — `parse`.
-- Клиентская часть: тикер или хендлер в том же файле; возвращает `Frame`, разбор — в `parse`.
-- Подключение: `MODULES` в `modules/__init__.py` объявляет файлы; клиент собирает свои половины из них же.
-- Клиент при подключении присылает `capabilities` — `id` хендлеров из файлов модулей. Сервер не шлёт запрос на необъявленный `id`: такой вход — «неизвестно».
-- Написание модуля = один файл + запись в каталог + тесты на подставных событиях.
+- Клиентская часть: тикер, `SOURCE` или хендлер в том же пакете; возвращает `Frame`, разбор — в `parse`.
+- Подключение: `MODULES` в `modules/__init__.py` объявляет пакеты; клиент собирает свои половины из них же через `client/catalog/`.
+- Клиент при подключении присылает `capabilities` и манифест половин — сервер сверяет версии и хеши и не шлёт запрос на необъявленный/несовместимый `id`: такой вход — «неизвестно».
+- Написание модуля = пакет `modules/<id>/` (`dota-modules scaffold <id>`) + запись в каталог + тесты на подставных событиях.
 
 ## 4. Транспорт
 

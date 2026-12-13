@@ -1,10 +1,14 @@
 """`clock` — игровое время с часов HUD периодического снимка.
 
-Выход `{clock, hours, minutes}`; регион, OCR и отказ — `requirements/modules.md` § 3.
+Выход `{clock, minutes, seconds}`; регион, OCR и отказ — `requirements/modules.md` § 3.
 """
 from __future__ import annotations
 
 from core import Contract, EventKind, define, shapes
+
+from .service import OcrService
+
+services = {"ocr": OcrService()}
 
 # Доли кадра: цифры часов в верхней панели HUD (сняты со снимков `static/`).
 CLOCK_LEFT = 0.487
@@ -45,10 +49,10 @@ module = define(
     Contract(
         id="clock",
         kind="computed",
-        version=2,
+        version=3,
         needs=("screen 1..1",),
         output=shapes.object_(
-            clock=shapes.string(), hours=shapes.integer(), minutes=shapes.integer()
+            clock=shapes.string(), minutes=shapes.integer(), seconds=shapes.integer()
         ),
         ttl=5.0,
         latency="compute",
@@ -62,7 +66,8 @@ CARD_SCHEMA = {
     "module_id": "clock",
     "title": "Время игры",
     "fields": [
-        {"key": "clock", "label": "Часы"},
+        {"key": "clock", "label": "Время"},
         {"key": "minutes", "label": "Минут"},
+        {"key": "seconds", "label": "Секунд"},
     ],
 }

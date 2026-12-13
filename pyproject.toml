@@ -31,14 +31,11 @@ dota-capture = "client.__main__:capture_once"
 dota-clock-probe = "client.clock_probe:main"
 dota-modules = "client.cli.modules:entry"
 
-[tool.setuptools]
-py-modules = ["services"]
-
 [tool.setuptools.packages.find]
 include = ["core*", "infra*", "client*", "server*", "modules*"]
 
 [tool.setuptools.package-data]
-"modules.extensions.hero_guess" = ["data/*.json", "README.md"]
+"*" = ["data/*", "README.md"]
 
 [project.optional-dependencies]
 qt = ["pyside6>=6.6"]

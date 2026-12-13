@@ -205,7 +205,13 @@ def _remove(args: argparse.Namespace) -> int:
                 print(f"{entry.id}: модуль пакета, удалять нельзя (только отключить)")
                 return 2
         for entry in entries:
-            Path(entry.path).unlink(missing_ok=True)
+            path = Path(entry.path)
+            if path.name == "__init__.py":
+                import shutil
+
+                shutil.rmtree(path.parent, ignore_errors=True)
+            else:
+                path.unlink(missing_ok=True)
         print(f"удалён {args.id}")
         return 0
     enabled = [item for item in settings["enabled"] if item != args.id]
@@ -334,6 +340,7 @@ def _doctor(args: argparse.Namespace) -> int:
 SCAFFOLD = '''"""{id} — заготовка модуля (`{kind}`).
 
 Контракт и поведение заполняются по месту; подключение — `dota-modules add {dir}`.
+Данные модуля — в соседней папке `data/`; стандарт — `requirements/module_system.md`.
 """
 from __future__ import annotations
 
@@ -365,12 +372,13 @@ ticker = Ticker("{id}", 1.0)
 
 
 def _scaffold(args: argparse.Namespace) -> int:
-    target = Path(args.dir).expanduser() / f"{args.id}.py"
+    package = Path(args.dir).expanduser() / args.id
+    target = package / "__init__.py"
     if target.exists():
         print(f"файл уже есть: {target}")
         return 2
     requested = args.kind == "requested"
-    target.parent.mkdir(parents=True, exist_ok=True)
+    (package / "data").mkdir(parents=True, exist_ok=True)
     target.write_text(
         SCAFFOLD.format(
             id=args.id,
@@ -384,7 +392,7 @@ def _scaffold(args: argparse.Namespace) -> int:
     )
     found = catalog.scan_paths([args.dir])
     ids = ", ".join(entry.id for entry in found["entries"])
-    print(f"создан {target}; подключить: dota-modules add {args.dir}")
+    print(f"создан {package}/; подключить: dota-modules add {args.dir}")
     if ids:
         print(f"в каталоге уже: {ids}")
     return 0

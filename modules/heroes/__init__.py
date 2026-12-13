@@ -6,6 +6,10 @@ from __future__ import annotations
 
 from core import Contract, EventKind, define, shapes
 
+from .service import HeroRecognitionService
+
+services = {"hero_recognition": HeroRecognitionService()}
+
 
 async def run(inbox, ctx) -> None:
     refreshed = -1

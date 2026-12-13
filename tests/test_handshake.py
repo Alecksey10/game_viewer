@@ -71,8 +71,8 @@ def test_cli_enable_disable_pin_and_add_path(tmp_path, capsys):
 def test_cli_scaffold_writes_loadable_module(tmp_path, capsys):
     folder = tmp_path / "mods"
     assert main(["scaffold", "probe_new", "--dir", str(folder)]) == 0
-    path = folder / "probe_new.py"
-    assert path.exists()
+    path = folder / "probe_new" / "__init__.py"
+    assert path.exists() and (folder / "probe_new" / "data").is_dir()
     assert path.read_text(encoding="utf-8").count("parse=parse") == 1
     assert main(["scaffold", "probe_new", "--dir", str(folder)]) == 2
 

@@ -1,4 +1,4 @@
-"""Каталог модулей: один файл — обе половины модуля, плюс расширения.
+"""Каталог модулей: пакет `modules/<id>/` — обе половины модуля, плюс расширения.
 
 Ядро и порядок регистрации: `requirements/architecture/04_contracts.md` § 2.
 Расширения и тестовые модули: `requirements/architecture/03_extension.md`,
@@ -17,6 +17,7 @@ from core import Registry
 
 from . import (
     clock,
+    game_time,
     gank,
     gank_window,
     hero_color_notes,
@@ -37,6 +38,7 @@ MODULES = (
     screen,
     minimap,
     clock,
+    game_time,
     player_colors,
     heroes,
     hero_color_notes,

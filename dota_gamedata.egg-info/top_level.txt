@@ -3,4 +3,3 @@ core
 infra
 modules
 server
-services

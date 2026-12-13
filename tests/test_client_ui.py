@@ -84,14 +84,14 @@ def test_cards_render_known_and_extension_modules():
         card["id"]: card
         for card in build_cards(
             {
-                "clock": {"clock": "01:02", "hours": 1, "minutes": 2},
+                "clock": {"clock": "01:02", "minutes": 1, "seconds": 2},
                 "player_colors": {"colors": [{"color": "blue", "x": 1, "width": 2}]},
                 "probe_health": {"ok": True, "ticks": 4, "seconds": 12.5},
             }
         )
     }
     assert cards["clock"]["title"] == "Время игры"
-    assert {"label": "Часы", "value": "01:02"} in cards["clock"]["fields"]
+    assert {"label": "Время", "value": "01:02"} in cards["clock"]["fields"]
     assert {"label": "Цвета", "value": "blue"} in cards["player_colors"]["fields"]
     assert cards["probe_health"]["title"] == "probe_health"
     assert {"label": "ok", "value": "да"} in cards["probe_health"]["fields"]
@@ -119,7 +119,7 @@ def test_hero_guess_card_shows_sides_and_unknown_slots():
 
 def test_view_adds_cards_to_snapshot():
     state = ClientState()
-    state.set_value("clock", {"clock": "00:07", "hours": 0, "minutes": 7})
+    state.set_value("clock", {"clock": "00:07", "minutes": 0, "seconds": 7})
     state.notify("success", "probe_health", "проверка прошла")
     view = create_view(state.snapshot())
     assert [card["id"] for card in view["cards"]] == ["clock"]

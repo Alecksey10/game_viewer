@@ -10,6 +10,10 @@ from typing import Any
 
 from core import Contract, EventKind, define, shapes
 
+from .service import BarColorService
+
+services = {"bar_colors": BarColorService()}
+
 # Верхняя панель HUD: полоски цветов игроков у самой кромки кадра.
 BAR_LEFT = 0.25
 BAR_RIGHT = 0.75

@@ -136,9 +136,14 @@ class CardRegistry:
 
         files = list(getattr(package, "MODULES", ()))
         try:
-            import modules.extensions as extensions_pkg
+            files.extend(package.extension_files())
+        except Exception:
+            pass
+        try:
+            from client import catalog
 
-            files.extend(getattr(extensions_pkg, "FILES", ()))
+            found = catalog.scan(catalog.catalog_paths(), (), include_package=False)
+            files.extend(entry.file for entry in found["entries"])
         except Exception:
             pass
 

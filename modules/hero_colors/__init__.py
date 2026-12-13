@@ -13,6 +13,10 @@ from typing import Any
 
 from core import Contract, EventKind, define, shapes
 
+from .service import ColorRecognitionService
+
+services = {"color_recognition": ColorRecognitionService()}
+
 
 async def run(inbox, ctx) -> None:
     colors: dict[str, str] = {}

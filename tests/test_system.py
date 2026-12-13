@@ -9,20 +9,28 @@ import re
 from contextlib import suppress
 
 import modules
-import services
 from client.capture.base import Frame
+from modules.clock.service import OcrService, parse_clock
+from modules.hero_colors.service import ColorRecognitionService
+from modules.hero_players.service import PlayerRecognitionService
+from modules.hero_positions.service import PositionRecognitionService
+from modules.heroes.service import HeroRecognitionService
+from modules.player_colors.service import BarColorService
 from client.capture.demo import DemoCapture
 from client.capture.fake import FakeCapture
 from client.logic.actions import ClientActions, ColorNotes
 from client.logic.core import ClientCore, encode_payload
 from client.logic.state import ClientState
 from client.logic.tickers import Ticker
+from core import Event, EventKind, Inbox, ValueView
 from server.build import build_registry, build_services
 from server.cases import CASES
 from server.sessions import SessionManager
 
 CLOCK_BYTES = b"\x89PNG clock 01:34"
-HERO_BYTES = b"\x89PNG heroes:Rubick,Lina;0.9;colors:Rubick=blue,Lina=red"
+HERO_BYTES = (
+    b"\x89PNG heroes:Rubick,Lina;0.9;colors:Rubick=blue,Lina=red;clock 01:55"
+)
 EMPTY_NOTES = {"rev": 0, "overrides": {}, "refresh": []}
 
 
@@ -31,7 +39,7 @@ class FakeOcr:
 
     def read_clock(self, image):
         match = re.search(rb"(\d{1,2}:\d{2})", image)
-        return services.parse_clock(match.group(1).decode()) if match else None
+        return parse_clock(match.group(1).decode()) if match else None
 
     def read_hud_clock(self, image, region=None):
         return self.read_clock(image)
@@ -51,11 +59,11 @@ class FixedOcr:
 def fake_services() -> dict:
     return {
         "ocr": FakeOcr(),
-        "bar_colors": services.BarColorService(),
-        "hero_recognition": services.HeroRecognitionService(),
-        "color_recognition": services.ColorRecognitionService(),
-        "player_recognition": services.PlayerRecognitionService(),
-        "position_recognition": services.PositionRecognitionService(),
+        "bar_colors": BarColorService(),
+        "hero_recognition": HeroRecognitionService(),
+        "color_recognition": ColorRecognitionService(),
+        "player_recognition": PlayerRecognitionService(),
+        "position_recognition": PositionRecognitionService(),
     }
 
 
@@ -183,10 +191,14 @@ def test_client_drops_value_on_expire():
         task = asyncio.create_task(core.run())
         await drain()
         await link.queue.put(
-            {"type": "value", "id": "clock", "payload": {"clock": "01:34", "minutes": 34}}
+            {
+                "type": "value",
+                "id": "clock",
+                "payload": {"clock": "01:34", "minutes": 1, "seconds": 34},
+            }
         )
         await drain()
-        assert core.state.values["clock"]["minutes"] == 34
+        assert core.state.values["clock"]["seconds"] == 34
         await link.queue.put({"type": "expire", "id": "clock"})
         await drain()
         assert "clock" not in core.state.values
@@ -389,7 +401,8 @@ def test_clock_from_periodic_screen_end_to_end():
         await asyncio.sleep(0.1)
         value = manager.get("s1").runtime.value("clock")
         assert value is not None
-        assert value.value["minutes"] == 34
+        assert value.value["minutes"] == 1
+        assert value.value["seconds"] == 34
         assert value.value["clock"] == "01:34"
         assert capture.last_region is None
         manager.drop("s1")
@@ -426,7 +439,7 @@ def test_heroes_colors_and_gank_end_to_end():
         gank = runtime.value("gank_window")
         assert gank is not None
         assert gank.value["open"] is True
-        assert gank.value["minute"] == 3
+        assert gank.value["minute"] == 2
         manager.drop("s1")
 
     asyncio.run(scenario())
@@ -451,12 +464,71 @@ def render_screen(text: str, width: int = 1280, height: int = 720) -> bytes:
 
 
 def test_parse_clock_bounds():
-    assert services.parse_clock("00:00")["clock"] == "00:00"
-    assert services.parse_clock("23:59")["minutes"] == 59
-    assert services.parse_clock("24:00") is None
-    assert services.parse_clock("23:60") is None
-    assert services.parse_clock("9:05")["clock"] == "09:05"
-    assert services.parse_clock("0905")["clock"] == "09:05"
+    assert parse_clock("00:00")["clock"] == "00:00"
+    assert parse_clock("23:59")["seconds"] == 59
+    assert parse_clock("24:00")["minutes"] == 24
+    assert parse_clock("999:59")["minutes"] == 999
+    assert parse_clock("23:60") is None
+    assert parse_clock("1000:00") is None
+    assert parse_clock("9:05")["clock"] == "09:05"
+    assert parse_clock("0905")["clock"] == "09:05"
+
+
+class GameTimeCtx:
+    """Ctx для `game_time`: часы и тикер меняет сам тест между событиями."""
+
+    def __init__(self, minutes: int, seconds: int, tick: float, wall: float) -> None:
+        self.hud = (minutes, seconds)
+        self.version = 1
+        self.tick = tick
+        self.wall = wall
+        self.published: list[dict] = []
+
+    def get(self, module_id: str):
+        if module_id == "clock":
+            minutes, seconds = self.hud
+            return ValueView(
+                {"clock": "", "minutes": minutes, "seconds": seconds}, 0.0, self.version
+            )
+        if module_id == "time":
+            return ValueView({"now": self.tick}, 0.0, 1)
+        return None
+
+    def now(self) -> float:
+        return self.wall
+
+    def publish(self, value) -> None:
+        self.published.append(value)
+
+
+def test_game_time_follows_clock_and_stops_on_pause():
+    async def scenario():
+        ctx = GameTimeCtx(1, 36, tick=5.0, wall=0.0)
+        inbox = Inbox()
+        task = asyncio.create_task(modules.game_time.module.run(inbox, ctx))
+        await drain()
+        inbox.push(Event(EventKind.UPDATE, "time"))
+        await asyncio.sleep(0.01)
+        assert ctx.published[-1] == {"now": 96.0, "clock": "01:36", "paused": False}
+
+        # Часы на снимке не меняются, а тикер идёт: это пауза, время стоит.
+        ctx.tick, ctx.wall = 9.0, 5.0
+        inbox.push(Event(EventKind.UPDATE, "time"))
+        await asyncio.sleep(0.01)
+        assert ctx.published[-1]["paused"] is True
+        assert ctx.published[-1]["now"] == 96.0
+
+        # Новое чтение часов сбрасывает паузу и поправляет время.
+        ctx.hud, ctx.version = (2, 0), 2
+        ctx.tick, ctx.wall = 10.0, 6.0
+        inbox.push(Event(EventKind.UPDATE, "clock"))
+        await asyncio.sleep(0.01)
+        assert ctx.published[-1] == {"now": 120.0, "clock": "02:00", "paused": False}
+
+        inbox.close()
+        await task
+
+    asyncio.run(scenario())
 
 
 def test_clock_reads_real_png_with_real_ocr():
@@ -498,10 +570,10 @@ def test_clock_same_module_two_services():
         return result
 
     async def scenario():
-        first = await run_with({"clock": "01:34", "hours": 1, "minutes": 34})
-        second = await run_with({"clock": "23:59", "hours": 23, "minutes": 59})
-        assert first["minutes"] == 34
-        assert second["minutes"] == 59
+        first = await run_with({"clock": "01:34", "minutes": 1, "seconds": 34})
+        second = await run_with({"clock": "23:59", "minutes": 23, "seconds": 59})
+        assert first["seconds"] == 34
+        assert second["seconds"] == 59
         assert second["clock"] == "23:59"
 
     asyncio.run(scenario())
@@ -530,10 +602,10 @@ def test_demo_capture_is_valid_png_with_markers():
     frame = capture.grab()
     assert (frame.width, frame.height) == (1920, 1080)
     assert Image.open(io.BytesIO(frame.png)).size == (1920, 1080)
-    heroes, confidence = services.HeroRecognitionService().recognize(frame.png)
+    heroes, confidence = HeroRecognitionService().recognize(frame.png)
     assert heroes == ["Lina", "Axe"]
     assert confidence == 0.9
-    assert services.ColorRecognitionService().recognize(frame.png) == {
+    assert ColorRecognitionService().recognize(frame.png) == {
         "Lina": "red",
         "Axe": "green",
     }
@@ -542,14 +614,14 @@ def test_demo_capture_is_valid_png_with_markers():
 def test_demo_capture_clock_reads_with_real_ocr():
     frame = DemoCapture(clock="23:59").grab()
     region = modules.clock.region_for(frame.width, frame.height)
-    value = services.OcrService().read_hud_clock(frame.png, region)
+    value = OcrService().read_hud_clock(frame.png, region)
     assert value is not None, "настоящий OCR не прочитал нарисованные часы"
     assert value["clock"] == "23:59"
 
 
 def test_demo_capture_players_marker():
     capture = DemoCapture(heroes=("Lina", "Axe"), missing=(), missing_after=None)
-    players = services.PlayerRecognitionService().recognize(capture.grab().png)
+    players = PlayerRecognitionService().recognize(capture.grab().png)
     assert players == {"Lina": "Player 1", "Axe": "Player 2"}
 
 
@@ -558,7 +630,7 @@ def test_demo_capture_minimap_has_positions():
     capture = DemoCapture(heroes=("Lina", "Axe"), missing=(), missing_after=None)
     crop = capture.grab(region)
     assert (crop.width, crop.height) == (region["width"], region["height"])
-    detected = services.PositionRecognitionService().recognize(crop.png)
+    detected = PositionRecognitionService().recognize(crop.png)
     assert set(detected) == {"red", "green"}
     for x, y in detected.values():
         assert 0 <= x < region["width"] and 0 <= y < region["height"]
