@@ -173,11 +173,15 @@ class ClientCore:
             elif kind == "expire":
                 self.state.drop_value(message["id"])
             elif kind == "registered":
-                self.state.set_modules(
+                policy = self._policy()
+                notes = self.state.set_modules(
                     message.get("server"),
                     message.get("verdicts"),
                     message.get("protocol"),
+                    policy,
                 )
+                if notes and policy == "strict":
+                    raise RuntimeError("рукопожатие не прошло: " + "; ".join(notes))
             elif kind == "error":
                 self.state.notify(
                     "warning",
@@ -223,6 +227,13 @@ class ClientCore:
                     at=time.time(),
                 )
             await self._link.send_response(request_id, True, payload=payload)
+
+    def _policy(self) -> str:
+        """Политика рукопожатия из `client.json`: warn по умолчанию."""
+        from client import config
+
+        value = str(config.modules_config().get("policy") or "warn")
+        return value if value in ("warn", "strict", "ignore") else "warn"
 
     def _check_response(self, module_id: str, payload: Any) -> None:
         """Ответ на запрос сервера тоже сверяется с объявленной формой."""

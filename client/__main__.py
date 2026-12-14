@@ -14,6 +14,7 @@ import asyncio
 import json
 import logging
 import os
+import sys
 import time
 import uuid
 from contextlib import suppress
@@ -61,6 +62,11 @@ def _assembled(capture, module_paths: tuple[str, ...] = ()) -> dict:
         settings.get("disabled") or (),
         settings.get("pins") or {},
     )
+    local = catalog.verify_local(selected)
+    if local:
+        logging.warning("модули: проверка не прошла: %s", "; ".join(local))
+        if settings.get("policy") == "strict":
+            raise RuntimeError("модули не прошли проверку: " + "; ".join(local))
     for problem in found["problems"] + problems:
         logging.warning("модули: %s %s", problem.get("code"), problem.get("id") or problem.get("path"))
     locked = catalog.lock(selected)
@@ -137,12 +143,21 @@ async def _run(
                 await task
 
 
+def _start(run) -> None:
+    """Запуск клиента: в `strict` расхождение модулей — ошибка и код 2."""
+    try:
+        asyncio.run(run())
+    except RuntimeError as error:
+        print(f"ошибка: {error}", file=sys.stderr)
+        raise SystemExit(2) from error
+
+
 def start() -> None:
     """Настоящий клиент: `python -m client` и `dota-client` (экран через `mss`)."""
     from client.capture.mss_capture import MssCapture
 
     args = _arguments()
-    asyncio.run(_run(MssCapture(), module_paths=tuple(args.modules_path)))
+    _start(lambda: _run(MssCapture(), module_paths=tuple(args.modules_path)))
 
 
 def start_demo() -> None:
@@ -150,7 +165,7 @@ def start_demo() -> None:
     from client.capture.demo import DemoCapture
 
     args = _arguments()
-    asyncio.run(_run(DemoCapture(), module_paths=tuple(args.modules_path)))
+    _start(lambda: _run(DemoCapture(), module_paths=tuple(args.modules_path)))
 
 
 def start_static() -> None:
@@ -158,7 +173,7 @@ def start_static() -> None:
     from client.capture.static import StaticCapture
 
     args = _arguments()
-    asyncio.run(_run(StaticCapture(), module_paths=tuple(args.modules_path)))
+    _start(lambda: _run(StaticCapture(), module_paths=tuple(args.modules_path)))
 
 
 async def _probe(seconds: float = 20.0, module_paths: tuple[str, ...] = ()) -> int:

@@ -81,9 +81,17 @@ class ClientState:
         self._publish()
 
     def set_modules(
-        self, server: list | None, verdicts: list | None, protocol: Any = None
-    ) -> None:
-        """Рукопожатие: манифест сервера, вердикты и версия протокола."""
+        self,
+        server: list | None,
+        verdicts: list | None,
+        protocol: Any = None,
+        policy: str = "warn",
+    ) -> list[str]:
+        """Рукопожатие: манифест сервера, вердикты и версия протокола.
+
+        Возвращает тексты расхождений: `strict` в `modules.policy` останавливает
+        клиент по этому списку, `ignore` молча принимает их.
+        """
         self.modules = {
             "server": list(server or []),
             "verdicts": list(verdicts or []),
@@ -105,14 +113,19 @@ class ClientState:
             )
         if notes:
             text = "; ".join(notes)
-            log.warning("рукопожатие: %s", text)
-            self.notify("warning", "modules", text, verdicts=self.modules["verdicts"])
+            if policy == "ignore":
+                log.debug("рукопожатие: %s", text)
+                self._publish()
+            else:
+                log.warning("рукопожатие: %s", text)
+                self.notify("warning", "modules", text, verdicts=self.modules["verdicts"])
         elif self.modules["verdicts"]:
             text = f"модули совпали: {len(self.modules['verdicts'])}"
             log.info("рукопожатие: %s", text)
             self.notify("success", "modules", text, verdicts=self.modules["verdicts"])
         else:
             self._publish()
+        return notes
 
     def drop_value(self, module_id: str) -> None:
         """Значение истекло: карточка убирается, а не остаётся последней навсегда."""

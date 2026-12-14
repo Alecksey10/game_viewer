@@ -276,6 +276,56 @@ def test_client_manifest_and_registered_state():
     asyncio.run(scenario())
 
 
+def test_strict_policy_stops_client_on_mismatch(tmp_path):
+    config.use_config(tmp_path / "client.json")
+    config.save_modules({"policy": "strict"})
+
+    async def scenario():
+        link = FakeLink()
+        core = ClientCore(link, handlers=[], tickers=[])
+        task = asyncio.create_task(core.run())
+        for _ in range(10):
+            await asyncio.sleep(0)
+        link.queue.put_nowait(
+            {
+                "type": "registered",
+                "protocol": compat.PROTOCOL,
+                "server": [],
+                "verdicts": [{"id": "screen", "status": "client_too_old"}],
+            }
+        )
+        with pytest.raises(RuntimeError, match="рукопожатие"):
+            await task
+
+    asyncio.run(scenario())
+
+
+def test_warn_policy_keeps_client_running():
+    async def scenario():
+        link = FakeLink()
+        core = ClientCore(link, handlers=[], tickers=[])
+        task = asyncio.create_task(core.run())
+        for _ in range(10):
+            await asyncio.sleep(0)
+        link.queue.put_nowait(
+            {
+                "type": "registered",
+                "protocol": compat.PROTOCOL,
+                "server": [],
+                "verdicts": [{"id": "screen", "status": "client_too_old"}],
+            }
+        )
+        for _ in range(10):
+            await asyncio.sleep(0)
+        assert any("модули не совпали" in text for text in core.state.notifications)
+        assert not task.done()
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+
+
 def test_handshake_reports_protocol_mismatch():
     registry = build_registry()
     contract = registry.contracts()["screen"]
