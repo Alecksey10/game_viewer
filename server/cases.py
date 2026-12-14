@@ -1,7 +1,8 @@
 """Кейсы: какие модули включает каждый — по `requirements/server_data_collection.md` § 2.
 
-`capture` — снимок экрана и время с него; `screenshot` — то же плюс цвета героев
-верхней панели (основной кейс периодических снимков); `clock` — только время;
+`capture` — снимок экрана, время с него и время с поправкой; `screenshot` — то же
+плюс цвета героев верхней панели (основной кейс периодических снимков); `clock` —
+только время и время с поправкой;
 `screen` — только полный снимок; `minimap` — только миникарта; `positions` —
 миникарта и позиции героев (цвета героев подтянутся по `needs`); `colors` —
 только цвета героев из снимка; `session` — сессионные данные «герой ↔ игрок»;
@@ -13,9 +14,9 @@ from __future__ import annotations
 from typing import Iterable, Mapping
 
 CASES: dict[str, frozenset[str]] = {
-    "capture": frozenset({"screen", "clock"}),
-    "screenshot": frozenset({"screen", "clock", "player_colors"}),
-    "clock": frozenset({"clock"}),
+    "capture": frozenset({"screen", "clock", "game_time"}),
+    "screenshot": frozenset({"screen", "clock", "game_time", "player_colors"}),
+    "clock": frozenset({"clock", "game_time"}),
     "screen": frozenset({"screen"}),
     "minimap": frozenset({"minimap"}),
     "positions": frozenset({"minimap", "hero_positions"}),

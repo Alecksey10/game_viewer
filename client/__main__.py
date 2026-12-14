@@ -154,13 +154,11 @@ def start_demo() -> None:
 
 
 def start_static() -> None:
-    """Снимки из `static/` по кругу: `dota-static` — время и цвета без игры и без экрана."""
+    """Снимки из `static/` по кругу: `dota-static` — вся цепочка без игры и без экрана."""
     from client.capture.static import StaticCapture
 
     args = _arguments()
-    asyncio.run(
-        _run(StaticCapture(), cases=("screenshot",), module_paths=tuple(args.modules_path))
-    )
+    asyncio.run(_run(StaticCapture(), module_paths=tuple(args.modules_path)))
 
 
 async def _probe(seconds: float = 20.0, module_paths: tuple[str, ...] = ()) -> int:
