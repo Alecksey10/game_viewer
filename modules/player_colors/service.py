@@ -55,17 +55,45 @@ class BarColorService:
     def read(
         self, image: bytes, region: Mapping[str, Any] | None = None
     ) -> list[dict[str, Any]]:
+        """Цвета полосок. Без `region` полоска ищется сама по верхней части кадра.
+
+        Полоска — самая верхняя строка с наибольшим числом цветных отрезков.
+        Так находится и кадр 16:9, и кадр 16:10 с полями, и другой HUD Scale.
+        """
         from PIL import Image
 
         base = Image.open(io.BytesIO(image)).convert("RGB")
-        width, height = base.size
         if region is None:
-            region = {
-                "left": int(width * 0.25),
-                "top": 0,
-                "width": max(16, int(width * 0.5)),
-                "height": max(2, int(height * 0.006)),
-            }
+            return self._auto_read(base)
+        return self._read_region(base, region)
+
+    def _auto_read(self, base) -> list[dict[str, Any]]:
+        """Полоска — самая верхняя строка с цветными отрезками.
+
+        Берём первые три непустые строки и оставляем самую богатую: верхняя
+        строка может обрезать полоску, но не должна уступить портретам ниже.
+        """
+        width, height = base.size
+        band_height = max(2, int(height * 0.006))
+        step = max(1, int(height * 0.005))
+        found: list[list[dict[str, Any]]] = []
+        for top in range(0, max(1, int(height * 0.10)), step):
+            colors = self._read_region(
+                base,
+                {
+                    "left": int(width * 0.25),
+                    "top": top,
+                    "width": max(16, int(width * 0.50)),
+                    "height": band_height,
+                },
+            )
+            if colors:
+                found.append(colors)
+                if len(found) >= 3:
+                    break
+        return max(found, key=len) if found else []
+
+    def _read_region(self, base, region: Mapping[str, Any]) -> list[dict[str, Any]]:
         left, top = int(region["left"]), int(region["top"])
         band_width, band_height = int(region["width"]), int(region["height"])
         band = base.crop((left, top, left + band_width, top + band_height))

@@ -35,8 +35,8 @@ async def run(inbox, ctx) -> None:
         source = ctx.get("screen")
         if source is None:
             continue
-        region = region_for(source.value["width"], source.value["height"])
-        value = ctx.service("ocr").read_hud_clock(source.value["image"], region)
+        # модуль сам находит часы на снимке: размер и HUD Scale могут отличаться
+        value = ctx.service("ocr").read_hud_clock(source.value["image"])
         if value is None:
             if source.version != refreshed:
                 refreshed = source.version

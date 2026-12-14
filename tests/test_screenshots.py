@@ -151,6 +151,14 @@ def test_player_colors_from_every_static_screenshot():
         assert [item["color"] for item in colors] == expected, name
 
 
+def test_hud_clock_finds_its_region_without_hint():
+    ocr = OcrService()
+    for name, (expected, _) in PHOTOS.items():
+        value = ocr.read_hud_clock(load(name))
+        assert value is not None, f"{name}: время не найдено на снимке"
+        assert value["clock"] == expected, name
+
+
 def test_hud_clock_reports_unknown_on_blank_region():
     frame = blackout(photo("photo_2026-12-05_13-07-43.jpg"), modules.clock.region_for(1280, 720))
     buffer = io.BytesIO()
@@ -201,7 +209,13 @@ def test_clock_asks_client_again_and_replaces_heap_value():
 def test_colors_ask_client_again_and_replace_heap_value():
     async def scenario():
         first = photo("photo_2026-12-05_13-07-22.jpg")
-        band = modules.player_colors.region_for(*first.size)
+        # авто-поиск смотрит всю верхнюю полосу: закрываем её целиком
+        band = {
+            "left": 0,
+            "top": 0,
+            "width": first.width,
+            "height": int(first.height * 0.15),
+        }
         capture = ScriptedCapture(
             [first, blackout(first, band), photo("photo_2026-12-05_13-07-43.jpg")]
         )
@@ -245,7 +259,13 @@ def test_static_capture_cycles_photos_in_order():
 def test_no_value_without_hud_and_client_is_asked_again():
     async def scenario():
         frame = photo("photo_2026-12-05_13-07-43.jpg")
-        capture = ScriptedCapture([blackout(frame, modules.clock.region_for(*frame.size))])
+        top = {
+            "left": 0,
+            "top": 0,
+            "width": frame.width,
+            "height": int(frame.height * 0.10),
+        }
+        capture = ScriptedCapture([blackout(frame, top)])
         manager, link = session(capture, cases=("clock",))
         runtime = manager.get("s1").runtime
         try:

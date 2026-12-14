@@ -38,8 +38,7 @@ async def run(inbox, ctx) -> None:
         source = ctx.get("screen")
         if source is None:
             continue
-        region = region_for(source.value["width"], source.value["height"])
-        colors = ctx.service("bar_colors").read(source.value["image"], region)
+        colors = ctx.service("bar_colors").read(source.value["image"])
         if not colors:
             if source.version != refreshed:
                 refreshed = source.version
