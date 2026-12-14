@@ -96,7 +96,7 @@ async def _run(
     extension_cases = {
         case_id: needed
         for case_id, needed in modules.extension_cases().items()
-        if needed & selected_ids
+        if needed <= selected_ids
     }
     cases = tuple(cases or CASES) + tuple(extension_cases)
     session_id = session_id or os.environ.get("SESSION_ID") or f"client-{uuid.uuid4().hex[:8]}"

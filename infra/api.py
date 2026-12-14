@@ -49,8 +49,10 @@ class LinkHub:
         self._queues[session_id] = queue
         return queue
 
-    def detach(self, session_id: str) -> None:
-        self._queues.pop(session_id, None)
+    def detach(self, session_id: str, queue: asyncio.Queue | None = None) -> None:
+        """Отцепляет только свою очередь: закрытие старого сокета не уносит новый."""
+        if queue is None or self._queues.get(session_id) is queue:
+            self._queues.pop(session_id, None)
 
     def start(self) -> None:
         if self._task is None:
@@ -207,19 +209,34 @@ def handshake(registry: Any, first: dict) -> tuple[list[str], list[str], list[di
     handlers = list(first.get("handlers", []))
     events = list(first.get("events", []))
     modules = first.get("modules") or []
+    replies: list[dict] = []
+    protocol = first.get("protocol")
+    if protocol is not None:
+        try:
+            got = int(protocol)
+        except (TypeError, ValueError):
+            got = None
+        if got != compat.PROTOCOL:
+            text = f"протокол клиента {protocol}, сервер ждёт {compat.PROTOCOL}"
+            log.warning("рукопожатие: %s", text)
+            replies.append(
+                {"type": "notify", "notice": Notice("warning", "modules", text).as_dict()}
+            )
     if registry is None or not modules:
-        return handlers, events, [], []
+        return handlers, events, [], replies
     verdicts = compat.verdicts(modules, registry.manifests(), registry.requirement_ranges())
     good = compat.accepted(verdicts)
     handlers = [module_id for module_id in handlers if module_id in good]
     events = [module_id for module_id in events if module_id in good]
     problems = [item for item in verdicts if item.get("status") != "ok"]
-    replies: list[dict] = []
     if problems:
         text = "модули не совпали: " + ", ".join(
             f"{item['id']} ({item['status']})" for item in problems
         )
+        log.warning("рукопожатие: %s", text)
         replies.append({"type": "notify", "notice": Notice("warning", "modules", text).as_dict()})
+    else:
+        log.info("рукопожатие: модули совпали (%d)", len(verdicts))
     return handlers, events, verdicts, replies
 
 
@@ -268,6 +285,7 @@ def create_app(transport: Any, hub: LinkHub | None = None, registry: Any = None)
         await websocket.accept()
         session_id: str | None = None
         sender: asyncio.Task | None = None
+        queue: asyncio.Queue | None = None
         try:
             first = await websocket.receive_json()
             if first.get("type") != "register":
@@ -311,6 +329,6 @@ def create_app(transport: Any, hub: LinkHub | None = None, registry: Any = None)
             if sender is not None:
                 sender.cancel()
             if session_id is not None:
-                hub.detach(session_id)
+                hub.detach(session_id, queue)
 
     return app

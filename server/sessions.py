@@ -87,7 +87,12 @@ class SessionManager:
             if case_id in self._cases:
                 self.activate_case(session_id, case_id)
             else:
-                log.warning("сессия %s: кейс %r не объявлен", session_id, case_id)
+                log.warning(
+                    "сессия %s: кейс %r не объявлен (есть: %s)",
+                    session_id,
+                    case_id,
+                    ", ".join(sorted(self._cases)),
+                )
         return session
 
     def drop(self, session_id: str) -> None:

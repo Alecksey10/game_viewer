@@ -274,3 +274,32 @@ def test_client_manifest_and_registered_state():
             await task
 
     asyncio.run(scenario())
+
+
+def test_handshake_reports_protocol_mismatch():
+    registry = build_registry()
+    contract = registry.contracts()["screen"]
+    first = {
+        "protocol": 99,
+        "handlers": ["screen"],
+        "events": [],
+        "cases": [],
+        "modules": [
+            {"id": "screen", "kind": "requested", "version": 1, "hash": contract.hash()}
+        ],
+    }
+    handlers, _, _, replies = handshake(registry, first)
+    assert handlers == ["screen"]
+    assert any("протокол" in reply["notice"]["text"] for reply in replies)
+
+
+def test_link_hub_detach_keeps_newer_queue():
+    from infra.api import LinkHub
+
+    hub = LinkHub(transport=None)
+    first = hub.attach("s1")
+    second = hub.attach("s1")
+    hub.detach("s1", first)
+    assert hub._queues["s1"] is second
+    hub.detach("s1", second)
+    assert "s1" not in hub._queues

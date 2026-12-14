@@ -7,14 +7,17 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from core import Notice, jsonable
+from core import Notice, compat, jsonable
 
 from .notifications import NoticeBoard
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -77,25 +80,37 @@ class ClientState:
         }
         self._publish()
 
-    def set_modules(self, server: list | None, verdicts: list | None) -> None:
-        """Рукопожатие: манифест сервера и вердикты по каждому модулю."""
+    def set_modules(
+        self, server: list | None, verdicts: list | None, protocol: Any = None
+    ) -> None:
+        """Рукопожатие: манифест сервера, вердикты и версия протокола."""
         self.modules = {
             "server": list(server or []),
             "verdicts": list(verdicts or []),
             "checked_at": time.time(),
         }
         problems = [item for item in self.modules["verdicts"] if item.get("status") != "ok"]
+        notes = []
+        if protocol is not None:
+            try:
+                got = int(protocol)
+            except (TypeError, ValueError):
+                got = None
+            if got != compat.PROTOCOL:
+                notes.append(f"протокол клиента {compat.PROTOCOL}, сервер {protocol}")
         if problems:
-            text = "модули не совпали: " + ", ".join(
-                f"{item['id']} ({item['status']})" for item in problems
+            notes.append(
+                "модули не совпали: "
+                + ", ".join(f"{item['id']} ({item['status']})" for item in problems)
             )
+        if notes:
+            text = "; ".join(notes)
+            log.warning("рукопожатие: %s", text)
+            self.notify("warning", "modules", text, verdicts=self.modules["verdicts"])
         elif self.modules["verdicts"]:
             text = f"модули совпали: {len(self.modules['verdicts'])}"
-        else:
-            text = None
-        if text is not None:
-            self.notify("warning" if problems else "success", "modules", text,
-                        verdicts=self.modules["verdicts"])
+            log.info("рукопожатие: %s", text)
+            self.notify("success", "modules", text, verdicts=self.modules["verdicts"])
         else:
             self._publish()
 

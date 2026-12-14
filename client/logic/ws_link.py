@@ -141,6 +141,13 @@ class WsClientLink:
             yield json.loads(raw)
 
     async def _reconnect(self) -> None:
+        # старый сокет закрываем сами: иначе сервер может отцепить новую очередь
+        stale, self._ws = self._ws, None
+        if stale is not None:
+            try:
+                await stale.close()
+            except Exception:
+                pass
         while True:
             await asyncio.sleep(1.0)
             try:

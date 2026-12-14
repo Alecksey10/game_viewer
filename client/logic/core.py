@@ -173,7 +173,11 @@ class ClientCore:
             elif kind == "expire":
                 self.state.drop_value(message["id"])
             elif kind == "registered":
-                self.state.set_modules(message.get("server"), message.get("verdicts"))
+                self.state.set_modules(
+                    message.get("server"),
+                    message.get("verdicts"),
+                    message.get("protocol"),
+                )
             elif kind == "error":
                 self.state.notify(
                     "warning",
