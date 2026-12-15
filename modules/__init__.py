@@ -26,6 +26,7 @@ from . import (
     hero_players,
     hero_positions,
     heroes,
+    match_events,
     minimap,
     player_colors,
     rune_timer,
@@ -49,6 +50,7 @@ MODULES = (
     gank,
     gank_window,
     rune_timer,
+    match_events,
 )
 
 EXTENSIONS_ENV = "DOTA_EXTENSIONS"

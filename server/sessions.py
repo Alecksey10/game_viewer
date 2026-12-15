@@ -1,7 +1,7 @@
 """Сессии и рабочие множества: кто активен, какие кейсы включены, что уже видели.
 
 Документация: `requirements/data_refresh.md` § 3,
-`requirements/server_data_collection.md` § 5.
+`docs/MODULES.md` § 10.
 """
 from __future__ import annotations
 

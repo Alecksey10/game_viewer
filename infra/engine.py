@@ -10,7 +10,7 @@ import logging
 from dataclasses import replace
 from typing import Any, Callable, Mapping
 
-from core import jsonable
+from core import Notice, jsonable
 
 log = logging.getLogger(__name__)
 
@@ -23,21 +23,34 @@ def make_on_value(transport, rules: Mapping[str, Rule] | None = None):
         from server.notices import build_rules
 
         rules = build_rules()
-    sent: dict[tuple[str, str], tuple[str, str]] = {}
+    sent: dict[tuple[str, str], set[tuple[str, str, str]]] = {}
 
     def on_value(session_id: str, module_id: str, view) -> None:
         rule = rules.get(module_id)
-        notice = rule(view.value) if rule is not None else None
-        if notice is not None:
-            notice = replace(notice, at=view.at)
-        key = (session_id, module_id)
-        if notice is None:
-            sent.pop(key, None)
-        elif sent.get(key) == (notice.level, notice.text):
-            notice = None
-        else:
-            sent[key] = (notice.level, notice.text)
+        res = rule(view.value) if rule is not None else None
+        raw_list = []
+        if res is not None:
+            if isinstance(res, (list, tuple)):
+                raw_list = [n for n in res if isinstance(n, Notice)]
+            elif isinstance(res, Notice):
+                raw_list = [res]
 
+        key = (session_id, module_id)
+        current_sent = sent.get(key, set())
+        notices_to_pub = []
+        new_sent = set()
+        for n in raw_list:
+            n_replaced = replace(n, at=view.at)
+            sig = (n_replaced.level, n_replaced.text, str(n_replaced.data.get("dedup_key", "")))
+            new_sent.add(sig)
+            if sig not in current_sent:
+                notices_to_pub.append(n_replaced)
+
+        if not raw_list:
+            sent.pop(key, None)
+        else:
+            sent[key] = new_sent
+        
         async def publish() -> None:
             await transport.push_value(
                 {
@@ -48,7 +61,7 @@ def make_on_value(transport, rules: Mapping[str, Rule] | None = None):
                     "at": view.at,
                 }
             )
-            if notice is not None:
+            for notice in notices_to_pub:
                 await transport.push_value(
                     {"kind": "notify", "session_id": session_id, "notice": notice.as_dict()}
                 )

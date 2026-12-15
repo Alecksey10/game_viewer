@@ -1,0 +1,11 @@
+{
+  "creeps": [
+    {"from_minute": 0, "melee": 3, "ranged": 1, "siege": false},
+    {"from_minute": 10, "melee": 4, "ranged": 1, "siege": false},
+    {"from_minute": 30, "melee": 5, "ranged": 1, "siege": true}
+  ],
+  "events": [
+    {"id": "rune", "title": "Руна", "interval": 120, "sound": "rune", "level": "info"},
+    {"id": "catapult", "title": "Катапульта", "interval": 300, "sound": "catapult", "level": "warning"}
+  ]
+}

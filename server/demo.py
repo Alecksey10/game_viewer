@@ -27,6 +27,11 @@ async def main() -> None:
     extras = modules.extension_files() if modules.extensions_enabled() else ()
     transport = MemoryTransport()
     registry = build_registry(extras)
+    
+    # Load module configs
+    from server.module_config import load_module_configs
+    module_configs = load_module_configs(extras)
+    
     manager = SessionManager(
         registry,
         build_cases(modules.extension_cases() if extras else None),
@@ -34,6 +39,7 @@ async def main() -> None:
         on_value=make_on_value(transport, build_rules(extras)),
         on_expire=make_on_expire(transport),
         services=build_services(extras),
+        runtime_options={"module_configs": module_configs},
     )
     app = create_app(transport, registry=registry)
     host = os.environ.get("SERVER_HOST", "127.0.0.1")

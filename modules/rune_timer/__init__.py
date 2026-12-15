@@ -2,6 +2,7 @@
 
 Выход `{open, seconds_left, next_minute}`; период и порог — `requirements/modules.md` § 7.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -16,8 +17,16 @@ def notice(value: Any) -> Notice | None:
         return None
     return Notice("info", "rune_timer", f"скоро руна: через {int(value['seconds_left'])} с")
 
-RUNES_EVERY = 120.0
-NOTICE_SECONDS = 20.0
+
+CONFIG_FILE = "data/config.json"
+CONFIG_SCHEMA = {
+    "runes_every": float,
+    "notice_seconds": float,
+}
+config_defaults = {
+    "runes_every": 120.0,
+    "notice_seconds": 20.0,
+}
 
 
 async def run(inbox, ctx) -> None:
@@ -28,11 +37,13 @@ async def run(inbox, ctx) -> None:
         if time_value is None:
             continue
         now = float(time_value.value["now"])
-        next_at = (int(now // RUNES_EVERY) + 1) * RUNES_EVERY
+        runs_every = ctx.config("runes_every", config_defaults["runes_every"])
+        notice_seconds = ctx.config("notice_seconds", config_defaults["notice_seconds"])
+        next_at = (int(now // runs_every) + 1) * runs_every
         seconds_left = max(0.0, next_at - now)
         ctx.publish(
             {
-                "open": seconds_left <= NOTICE_SECONDS,
+                "open": seconds_left <= notice_seconds,
                 "seconds_left": round(seconds_left, 1),
                 "next_minute": int(next_at // 60),
             }

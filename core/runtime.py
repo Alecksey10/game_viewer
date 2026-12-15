@@ -38,6 +38,7 @@ class SessionRuntime:
         on_value: Callable[[str, ValueView], None] | None = None,
         on_expire: Callable[[str, ValueView], None] | None = None,
         services: Mapping[str, Any] | None = None,
+        module_configs: dict | None = None,
     ) -> None:
         self.session_id = session_id
         self._registry = registry
@@ -52,6 +53,7 @@ class SessionRuntime:
         self._on_value = on_value
         self._expire_listener = on_expire
         self._services = dict(services or {})
+        self._module_configs = dict(module_configs or {})
 
         self._heap = Heap()
         self._refs: Counter[str] = Counter()
@@ -333,15 +335,31 @@ class SessionRuntime:
 class RuntimeCtx:
     """Ctx для одного экземпляра run."""
 
-    __slots__ = ("_runtime", "_module_id", "_signal")
+    __slots__ = ("_runtime", "_module_id", "_signal", "_config")
 
     def __init__(self, runtime: SessionRuntime, module_id: str, signal: asyncio.Event) -> None:
         self._runtime = runtime
         self._module_id = module_id
         self._signal = signal
+        self._config = {}
 
     def get(self, module_id: str) -> ValueView | None:
         return self._runtime.value(module_id)
+
+    def config(self, key: str, default: Any = ...) -> Any:
+        """Прочитать настройку модуля из конфига.
+
+        Ищет в порядке: локальный _config модуля → глобальные module_configs → default.
+        """
+        if key in self._config:
+            return self._config[key]
+        # Fall back to runtime-level module_configs
+        mods = self._runtime._module_configs
+        if self._module_id in mods:
+            val = mods[self._module_id].get(key, ...)
+            if val is not ...:
+                return val
+        return default
 
     def publish(self, value: Any) -> None:
         self._runtime.publish(self._module_id, value)

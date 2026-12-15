@@ -1,4 +1,4 @@
-"""Кейсы: какие модули включает каждый — по `requirements/server_data_collection.md` § 2.
+"""Кейсы: какие модули включает каждый — по `docs/MODULES.md` § 10.
 
 `capture` — снимок экрана, время с него и время с поправкой; `screenshot` — то же
 плюс цвета героев верхней панели (основной кейс периодических снимков); `clock` —
@@ -27,6 +27,7 @@ CASES: dict[str, frozenset[str]] = {
         {"hero_colors", "minimap", "hero_positions", "hero_off_lane", "gank"}
     ),
     "rune": frozenset({"rune_timer"}),
+    "events": frozenset({"match_events"}),
 }
 
 
